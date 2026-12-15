@@ -250,6 +250,21 @@ body{min-height:100vh;min-height:100dvh;-webkit-touch-callout:none}
 .adm-h{font-size:12.5px;font-weight:700;margin:10px 0 2px;color:#1E2A55}
 .adm-det .adm-line{margin:2px 0;padding:3px 0;border-bottom:1px solid rgba(0,0,0,.05)}
 .adm-btns button{padding:7px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:12.5px;cursor:pointer}
+/* 리더 (S25 페이퍼프로 리더 통합) — 종이 색 */
+.rd-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.rd-sel{padding:8px;border:1px solid var(--line);border-radius:10px;background:#fff;font-family:inherit;font-size:13.5px;max-width:46%;min-width:0;color:var(--ink)}
+.rd-loop{font-size:12.5px;color:var(--sub);display:flex;align-items:center;gap:4px}
+.rd-info{display:flex;justify-content:space-between;gap:8px;font-size:12px;margin:8px 2px 6px;color:#1f4e79}
+.rd-info span{color:#444;white-space:nowrap}
+.rd-cv{position:relative;height:46vh;min-height:280px;background:#F5F3EE;border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer;user-select:none;-webkit-user-select:none}
+.rd-main{position:absolute;left:5%;right:5%;top:4%;max-height:56%;overflow:auto;text-align:center;color:#111;font-weight:700;line-height:1.55;white-space:pre-wrap;scrollbar-width:none;font-size:24px}
+.rd-main::-webkit-scrollbar{display:none}
+.rd-sub{position:absolute;left:5%;right:5%;top:63%;max-height:33%;overflow:auto;text-align:center;color:#444;font-size:15px;line-height:1.5;white-space:pre-wrap;scrollbar-width:none}
+.rd-ctl{display:flex;gap:6px;align-items:center;margin-top:8px}
+.rd-ctl .ghost,.rd-ctl .primary{flex:1;padding:10px 4px;font-size:13.5px;width:auto}
+.rd-sp{flex:1.4;text-align:center;font-size:12.5px;color:var(--ink)}
+.rd-row{display:flex;justify-content:space-between;gap:8px;padding:7px 2px;border-bottom:1px solid var(--line);font-size:13px}
+.rd-row:last-child{border-bottom:0}.rd-row small{color:var(--sub);text-align:right}
 </style>
 </head>
 <body>
@@ -315,6 +330,22 @@ body{min-height:100vh;min-height:100dvh;-webkit-touch-callout:none}
     <div class="card" id="moreList"></div>
   </section>
 
+  <!-- 리더 (S25 페이퍼프로 리더 통합 · 2026-11-24 · CANDIDATE) -->
+  <section id="vReader" class="hidden">
+    <div class="card">
+      <h2>📖 리더 · 호흡 읽기</h2>
+      <div class="rd-bar"><select id="rdBook" class="rd-sel" aria-label="책 선택"></select><select id="rdCh" class="rd-sel" aria-label="장 선택"></select><button class="ghost" id="rdLang" type="button"></button></div>
+      <div class="chips" id="rdModes" style="margin-top:0"><button class="chip" type="button">일반통독</button><button class="chip" type="button">절누적</button><button class="chip" type="button">장에빙하우스</button></div>
+      <div class="rd-bar" style="margin-top:8px"><button class="ghost" id="rdWhole" type="button">전체 1권 읽기</button><button class="ghost" id="rdEbb" type="button">에빙하우스 1장부터</button><label class="rd-loop"><input type="checkbox" id="rdLoop"/> 전체 반복</label></div>
+      <div class="rd-info"><b id="rdBadge"></b><span id="rdPage"></span></div>
+      <div class="rd-ctl" style="margin:0 0 8px"><button class="ghost" id="rdPrev" type="button">이전</button><button class="primary" id="rdPlay" type="button">재생</button><button class="ghost" id="rdNext" type="button">다음</button></div>
+      <div class="rd-cv" id="rdCv"><div class="rd-main" id="rdMain"></div><div class="rd-sub" id="rdSub"></div></div>
+      <div class="rd-ctl"><button class="ghost" id="rdFast" type="button">빠르게</button><span class="rd-sp" id="rdSpeed"></span><button class="ghost" id="rdSlow" type="button">느리게</button><button class="ghost" id="rdFm" type="button">글자-</button><button class="ghost" id="rdFp" type="button">글자+</button></div>
+      <p class="hint">화면 왼쪽을 누르면 이전 · 가운데는 재생/정지 · 오른쪽은 다음이에요. <b>읽은 횟수는 장 끝을 넘길 때마다 자동으로 쌓여요</b> (책 끝까지 읽으면 완독 +1 · 이 폰에 자동 저장).</p>
+    </div>
+    <div class="card"><h2>📈 읽은 횟수 누적 (자동)</h2><div id="rdDash"></div></div>
+  </section>
+
   <!-- 관리자 (호종건) -->
   <section id="vAdmin" class="hidden">
     <div class="card"><h2>👑 관리자 · 주인장</h2><p class="sub" id="admSum">불러오는 중…</p><div class="chips" id="admChips"></div><button class="ghost" id="admRefresh" type="button" style="margin-top:8px">🔄 새로 불러오기</button></div>
@@ -356,6 +387,7 @@ body{min-height:100vh;min-height:100dvh;-webkit-touch-callout:none}
   <button data-tab="study" type="button"><img class="tic" src="img/tab-2.png" alt=""/>공부</button>
   <button data-tab="vocab" type="button"><img class="tic" src="img/tag-1.png" alt=""/>단어장</button>
   <button data-tab="more" type="button"><img class="tic" src="img/tab-3.png" alt=""/>모아보기</button>
+  <button data-tab="reader" type="button"><img class="tic" src="img/tab-5.png" alt=""/>리더</button>
   <button data-tab="admin" class="hidden" type="button"><span class="tic emo">👑</span>관리</button>
   <button data-tab="set" type="button"><img class="tic" src="img/tab-4.png" alt=""/>설정</button>
 </nav>
@@ -402,9 +434,10 @@ const hasAudio=(b,c)=>!!(LIST&&LIST[b]&&LIST[b].indexOf(c)>=0);
 
 /* ===== 탭 ===== */
 let TAB='home';
-function goTab(t){TAB=t;const m={home:'vHome',study:'vStudy',vocab:'vVocab',more:'vMore',admin:'vAdmin',set:'vSet'};
+function goTab(t){TAB=t;const m={home:'vHome',study:'vStudy',vocab:'vVocab',more:'vMore',reader:'vReader',admin:'vAdmin',set:'vSet'};
   for(const k in m)$(m[k]).classList.toggle('hidden',k!==t);
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  if(t==='reader')renderReader();else rdStop();
   if(t==='home')renderHome();if(t==='admin')renderAdmin();if(t==='vocab')renderVocab();if(t==='more')renderMore();if(t==='set')renderSet();
   if(t==='study'&&!P.d)renderEmptyStudy();
   window.scrollTo(0,0);updateCap();if(t==='study'&&P.cur>=0)setTimeout(()=>centerNow(true),50)}
@@ -492,7 +525,7 @@ function applyChap(b,c,d,o){
   audioEl.pause();P.cb=null;P.b=b;P.c=c;P.d=d;P.cur=-1;P.rd=true;P.lock=o.i||0;P.rng={a:-1,b:-1};P.want=!!o.play;P.errN=0;
   audioEl.src=cbSrc(b,c);audioEl.playbackRate=S.prefs.rate;
   P.pend=(o.i!=null&&d.sets[o.i])?d.sets[o.i].start:null;
-  if(o.play){P.chain=o.chain?Date.now():0;if(!o.cb)audioEl.play().catch(()=>{P.want=false;updateBar();if(o.chain)toast('소리가 멈췄어요 · ▶ 를 눌러 이어서 들어 주세요')})}   /* ★그림 그리기 전에 소리부터 건다 · o.cb = 쉐도잉 이음 읽기가 먼저 소리를 걸 때(앞 장 소리부터)는 여기서 걸지 않는다 */
+  if(o.play){P.chain=o.chain?Date.now():0;if(!o.cb)audioEl.play().catch(()=>{if(o.chain){updateBar();return}P.want=false;updateBar()})}   /* ★V0.14 (2026-12-15 사장님 「폰 화면 꺼두고 들을 때 멈춤」): 다음 장으로 넘어가며 건 소리를 폰이 거절해도 「사용자가 멈춘 것」으로 보지 않는다 — 예전엔 여기서 P.want=false 가 되어 2.5초 재시도·화면 켤 때 재시도가 모두 꺼졌다 */   /* ★그림 그리기 전에 소리부터 건다 · o.cb = 쉐도잉 이음 읽기가 먼저 소리를 걸 때(앞 장 소리부터)는 여기서 걸지 않는다 */
   $('audioBar').classList.remove('hidden');document.body.classList.add('hasbar');
   renderChips();renderChap();updateBar();setMeta();goTab('study');
   if(o.auto)AUTO.on=true;else{AUTO.on=false;setLast(o.i||0)}   /* 직접 연 장은 곧바로 「읽은 곳」으로 남긴다 · 켤 때 자동으로 연 것은 위치를 건드리지 않는다 */
@@ -500,7 +533,13 @@ function applyChap(b,c,d,o){
   P.ac=null;if(P.mode==='accum')acStart(o.i!=null?o.i:0,true);acRender();   /* 쉐도잉 모드로 장을 열면 그 장 1번(또는 고른 문장)부터 쌓기 */
   prefetchNext()}
 function nextOf(){const a=allChaps(),i=a.findIndex(x=>x[0]===P.b&&x[1]===P.c);return a[i+1]||a[0]}
-function prefetchNext(){try{const n=nextOf();if(n&&!(n[0]===P.b&&n[1]===P.c))getChap(n[0],n[1]).catch(()=>{})}catch(e){}}
+function prefetchNext(){try{const n=nextOf();if(n&&!(n[0]===P.b&&n[1]===P.c)){getChap(n[0],n[1]).catch(()=>{});warmAudio(n[0],n[1])}}catch(e){}}
+/* ★V0.14 다음 장 소리를 숨은 재생기로 미리 받아 둔다 — 화면이 꺼진 채 장이 넘어갈 때 네트워크를 기다리지 않게 (같은 주소라 폰 캐시에서 바로 나온다) */
+const WARM=new Audio();WARM.preload='auto';WARM.muted=true;
+function warmAudio(b,c){try{const u=new URL(cbSrc(b,c),location.href).href;if(WARM.src!==u){WARM.src=u;WARM.load()}}catch(e){}}
+/* ★V0.14 소리가 받는 중(버퍼 비어 멈춤)으로 8초 넘게 서 있으면 지금 자리에서 다시 받아 이어서 튼다 — 화면이 꺼진 사이 받기가 끊겨 영영 멈추던 것 */
+let _stall=0;
+setInterval(()=>{if(P.d&&P.want&&!audioEl.paused&&!P.cb&&audioEl.readyState<3){if(!_stall)_stall=Date.now();else if(Date.now()-_stall>8000){_stall=0;P.pend=audioEl.currentTime||0;audioEl.load();audioEl.play().catch(()=>{})}}else _stall=0},1000);
 function openChap(b,c,o){o=o||{};
   const k=b+'_'+pad(c);
   if(LIST&&CACHE[k]){try{applyChap(b,c,CACHE[k],o)}catch(e){toast('이 장은 아직 준비 중이에요')}return Promise.resolve()}   /* 미리 받아 둔 장은 기다림 없이 */
@@ -1039,6 +1078,104 @@ if('serviceWorker'in navigator){
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hadCtl||reloaded)return;reloaded=true;swGo()});
   navigator.serviceWorker.register('sw.js').then(reg=>{const chk=()=>{try{reg.update().catch(()=>{})}catch(e){}};
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});window.addEventListener('focus',chk);setInterval(chk,30*60*1000)}).catch(()=>{})}
+
+/* ===== 리더 (S25 페이퍼프로 리더 통합 · 2026-11-24 CANDIDATE) — 호흡청크 66권 + NIV 훈련 · 일반통독/절누적/장에빙하우스 · ★읽은 횟수 자동 누적 =====
+   · 읽은 횟수(장 읽음 · 책 완독 · 읽은 절)는 사용자별로 따로 저장한다 (engStudy.v1.reader.<이름키>) — 앱 상태(S)·시트 동기화와 섞지 않는다: 로그아웃해도 안 지워지고, 읽는 동안 시트 호출이 늘지 않는다
+   · 게스트는 기록을 남기지 않는다 (이 화면을 닫으면 사라짐) */
+const RD_SP=[5,10,20,21,22,23,24,25,26,27,28,29,30,40,50,60,70,80,90,100,110,120,130,150,180,200],RD_DSP=15;
+const RD_MODES=['일반통독','절누적','장에빙하우스'],RD_LANGS=['개역한글','영한대조','NIV'];
+const RD_BK=['창세기','출애굽기','레위기','민수기','신명기','여호수아','사사기','룻기','사무엘상','사무엘하','열왕기상','열왕기하','역대상','역대하','에스라','느헤미야','에스더','욥기','시편','잠언','전도서','아가','이사야','예레미야','예레미야애가','에스겔','다니엘','호세아','요엘','아모스','오바댜','요나','미가','나훔','하박국','스바냐','학개','스가랴','말라기','마태복음','마가복음','누가복음','요한복음','사도행전','로마서','고린도전서','고린도후서','갈라디아서','에베소서','빌립보서','골로새서','데살로니가전서','데살로니가후서','디모데전서','디모데후서','디도서','빌레몬서','히브리서','야고보서','베드로전서','베드로후서','요한일서','요한이서','요한삼서','유다서','요한계시록','NIV 훈련'];
+const RD={b:0,V:[],T:[],R:[],page:0,play:false,tm:0,ebT:0,ebC:[],ebP:0,own:null,st:null,tok:0,_pt:0,bound:false};
+const rdOwner=()=>S.guest?'':(S.key||S.name||'');
+function rdState(){const o=rdOwner();if(RD.st&&RD.own===o)return RD.st;
+  let j={};if(o){try{j=JSON.parse(localStorage.getItem(CFG.storageKey+'.reader.'+o)||'{}')||{}}catch(e){}}
+  RD.own=o;const st=RD.st=Object.assign({b:1,mode:0,lang:0,sp:RD_DSP,fs:24,loop:true,pg:{},rc:{},rv:{},brc:{}},j);
+  ['pg','rc','rv','brc'].forEach(k=>{if(!st[k]||typeof st[k]!=='object')st[k]={}});
+  if(!(st.sp>=0&&st.sp<RD_SP.length))st.sp=RD_DSP;if(!(st.mode>=0&&st.mode<3))st.mode=0;if(!(st.lang>=0&&st.lang<3))st.lang=0;return st}
+function rdSave(){if(!RD.own||!RD.st)return;try{localStorage.setItem(CFG.storageKey+'.reader.'+RD.own,JSON.stringify(RD.st))}catch(e){}}
+function rdPos(){if(!RD.V.length||!RD.b)return;const st=rdState();st.pg[RD.b]=RD.page;clearTimeout(RD._pt);RD._pt=setTimeout(rdSave,1500)}   /* 위치는 1.5초 모아서 · 횟수는 올라가는 즉시 저장 */
+const rdChain=t=>{const a=[];for(let i=Math.max(0,t-4);i<=t;i++)a.push(i);return a};
+function rdEbbSync(){if(!RD.V.length)return;RD.ebT=RD.V[RD.page].ci;RD.ebC=rdChain(RD.ebT);RD.ebP=RD.ebC.length-1}
+const rdEbbBadge=()=>'[각인 '+RD.ebC.map(x=>x+1).join('-')+'] ('+(RD.ebP+1)+'/'+RD.ebC.length+')';
+function rdImprint(rc,rv){if(rc>=15)return'[영구기억 '+rc+'회]';if(rc>=7)return'[장기기억 '+rc+'회]';if(rc>=3)return'[장기전환 '+rc+'회]';if(rc>=1)return'[단기각인 '+rc+'회]';if(rv>=1)return'[해마 1-'+rv+'절]';return'[미독]'}
+const rdSpeedLabel=()=>{const p=RD_SP[rdState().sp];return p+'% ('+(2.25*p/100).toFixed(2)+'초)'};
+function rdParse(txt,bn){const V=[],T=[],R=[];let ci=-1,ct='['+bn+' 1장]',cs=0,vi=0;
+  const add=(kor,voc,niv)=>{if(ci<0){ci=0;T.push(ct);cs=0}vi++;V.push({ci,ct,kor,voc,niv,vi})};
+  txt.split(/\r?\n/).forEach(raw=>{const line=raw.trim();if(!line)return;
+    if(line.indexOf(' /// ')>=0){const p=line.split('///'),kor=(p[0]||'').trim(),voc=(p[1]||'').trim(),niv=(p[2]||'').trim();
+      if(kor.charAt(0)==='['&&kor.charAt(kor.length-1)===']'){
+        if(ci>=0&&V.length>cs)R.push([cs,V.length]);else if(ci>=0){T.pop();ci--}
+        ci++;ct=kor;T.push(ct);cs=V.length;vi=0;return}
+      add(kor,voc,niv)}else add(line,'','')});
+  if(ci>=0){if(V.length>cs)R.push([cs,V.length]);else if(T.length)T.pop()}
+  if(!V.length){V.push({ci:0,ct:'['+bn+']',kor:'(내용이 없습니다)',voc:'',niv:'',vi:1});T.push('['+bn+']');R.push([0,1])}
+  return{V,T,R}}
+function rdChLabel(i){const rc=rdState().rc[RD.b+'|'+i]||0;return RD.T[i]+(rc?' · '+rc+'회':'')}
+function rdFillCh(){const s=$('rdCh');s.textContent='';RD.T.forEach((t,i)=>{const o=el('option',null,rdChLabel(i));o.value=String(i);s.appendChild(o)})}
+async function rdLoad(b){rdStop();const st=rdState(),tok=++RD.tok;RD.b=b;st.b=b;rdSave();RD.V=[];
+  $('rdMain').textContent='불러오는 중…';$('rdSub').textContent='';$('rdBook').value=String(b);
+  let txt='';try{const r=await fetch('reader/b'+pad(b)+'.txt');if(!r.ok)throw 0;txt=await r.text()}catch(e){if(tok===RD.tok)$('rdMain').textContent='이 책을 불러오지 못했어요 (인터넷을 확인해 주세요)';return}
+  if(tok!==RD.tok)return;
+  const p=rdParse(txt,RD_BK[b-1]);RD.V=p.V;RD.T=p.T;RD.R=p.R;
+  RD.page=Math.max(0,Math.min(RD.V.length-1,+st.pg[b]||0));rdEbbSync();rdFillCh();rdRender();rdDash()}
+function rdRender(){const V=RD.V;if(!V.length)return;const st=rdState(),v=V[RD.page],b=RD.b,ck=b+'|'+v.ci;
+  $('rdBadge').textContent=v.ct+' '+rdImprint(st.rc[ck]||0,st.rv[ck]||0)+(st.mode===2?' '+rdEbbBadge():'');
+  $('rdPage').textContent=(RD.page+1)+'/'+V.length+' | 완독 '+(st.brc[b]||0)+'회';
+  $('rdSpeed').textContent=rdSpeedLabel();$('rdLang').textContent=RD_LANGS[st.lang];$('rdLoop').checked=!!st.loop;
+  document.querySelectorAll('#rdModes button').forEach((x,i)=>x.classList.toggle('on',i===st.mode));
+  $('rdMain').style.fontSize=st.fs+'px';$('rdCh').value=String(v.ci);$('rdPlay').textContent=RD.play?'일시정지':'재생';
+  const kn=x=>x.kor||x.niv,nk=x=>x.niv||x.kor;let main='',sub='';
+  if(st.mode===1){const cs=RD.R[v.ci][0],ws=Math.max(cs,RD.page-2),a=[];for(let i=ws;i<=RD.page;i++)a.push(st.lang===2?nk(V[i]):kn(V[i]));main=a.join('\n\n');sub=st.lang===1?v.voc:''}
+  else if(st.lang===1){main=kn(v);sub=v.voc?(v.voc+'\n'+v.niv):v.niv}
+  else if(st.lang===2){main=nk(v);sub=v.voc}else{main=kn(v);sub=''}
+  const mn=$('rdMain');mn.textContent=main;$('rdSub').textContent=sub;mn.scrollTop=st.mode===1?mn.scrollHeight:0}   /* 절누적은 지금 읽는 절(맨 아래)이 보이게 */
+function rdDash(){const st=rdState(),box=$('rdDash');box.textContent='';let tot=0,full=0,rows=[];
+  for(let b=1;b<=67;b++){let n=0,s=0;const pre=b+'|';for(const k in st.rc)if(k.indexOf(pre)===0){n++;s+=st.rc[k]||0}
+    const pg=+st.pg[b]||0,br=+st.brc[b]||0;tot+=s;full+=br;if(n||br||pg>0)rows.push([b,n,s,pg,br])}
+  const top=el('div','rd-row');top.appendChild(el('b',null,'지금까지 읽은 장 누적 '+tot+'회'));top.appendChild(el('small',null,'책 완독 합계 '+full+'회'));box.appendChild(top);
+  if(!rows.length){box.appendChild(el('p','sub','아직 읽은 기록이 없어요. 읽다가 장 끝을 넘기면 여기에 자동으로 쌓여요.'));return}
+  rows.forEach(r=>{const x=el('div','rd-row');x.appendChild(el('span',null,RD_BK[r[0]-1]));x.appendChild(el('small',null,'위치 '+(r[3]+1)+'절 · 읽은 장 '+r[1]+'개(누적 '+r[2]+'회) · 완독 '+r[4]+'회'));x.style.cursor='pointer';
+    x.addEventListener('click',()=>{if(r[0]!==RD.b)rdLoad(r[0])});box.appendChild(x)})}
+function rdAfter(counted){rdRender();rdPos();if(counted){rdSave();rdDash();RD.T.forEach((t,i)=>{const op=$('rdCh').options[i];if(op)op.textContent=rdChLabel(i)})}}
+function rdNext(auto){const V=RD.V;if(!V.length)return;const st=rdState(),cur=V[RD.page],b=RD.b,ck=b+'|'+cur.ci;let counted=false;
+  if(cur.vi>(st.rv[ck]||0))st.rv[ck]=cur.vi;
+  const atEnd=RD.page+1>=RD.R[cur.ci][1];
+  if(atEnd){st.rc[ck]=(st.rc[ck]||0)+1;counted=true;   /* ★장 끝을 넘기면 그 장 읽은 횟수 +1 (자동) */
+    if(st.mode===2){
+      if(RD.ebP+1<RD.ebC.length){RD.ebP++;RD.page=RD.R[RD.ebC[RD.ebP]][0]}
+      else{let nt=RD.ebT+1;if(nt>=RD.R.length){st.brc[b]=(st.brc[b]||0)+1;nt=0;if(auto&&!st.loop)rdStop()}   /* ★책 끝 = 완독 +1 (자동) */
+        RD.ebT=nt;RD.ebC=rdChain(nt);RD.ebP=0;RD.page=RD.R[RD.ebC[0]][0]}
+      rdAfter(true);return}}
+  if(RD.page+1<V.length)RD.page++;else{st.brc[b]=(st.brc[b]||0)+1;counted=true;RD.page=0;if(auto&&!st.loop)rdStop()}
+  rdAfter(counted)}
+function rdPrev(){if(RD.page>0){RD.page--;rdRender();rdPos()}}
+function rdSched(){if(!RD.play||!RD.V.length)return;const st=rdState(),v=RD.V[RD.page],t=st.lang===2?(v.niv||v.kor):(v.kor||v.niv);
+  const d=Math.max(60,Math.round(Math.max(1,(t||'').trim().length)*(2250/42)*(RD_SP[st.sp]/100)));
+  clearTimeout(RD.tm);RD.tm=setTimeout(()=>{if(!RD.play)return;rdNext(true);if(RD.play)rdSched()},d)}
+function rdStart(){if(!RD.V.length)return;RD.play=true;$('rdPlay').textContent='일시정지';rdSched()}
+function rdStop(){const was=RD.play;RD.play=false;clearTimeout(RD.tm);if(RD.bound){$('rdPlay').textContent='재생'}if(was||RD.st){rdPos();clearTimeout(RD._pt);rdSave()}}
+function rdBegin(ebb){rdStop();const st=rdState();if(ebb){st.mode=2}RD.page=0;RD.ebT=0;RD.ebC=rdChain(0);RD.ebP=0;rdRender();rdPos();rdSave();rdStart()}
+function renderReader(){
+  if(!RD.bound){RD.bound=true;
+    const bk=$('rdBook');RD_BK.forEach((n,i)=>{const o=el('option',null,(i+1)+'. '+n);o.value=String(i+1);bk.appendChild(o)});
+    bk.addEventListener('change',()=>rdLoad(+bk.value));
+    $('rdCh').addEventListener('change',()=>{if(!RD.V.length)return;rdStop();RD.page=RD.R[+$('rdCh').value][0];rdEbbSync();rdRender();rdPos()});
+    $('rdLang').addEventListener('click',()=>{const st=rdState();st.lang=(st.lang+1)%3;rdSave();rdRender()});
+    document.querySelectorAll('#rdModes button').forEach((x,i)=>x.addEventListener('click',()=>{const st=rdState();st.mode=i;rdEbbSync();rdSave();rdRender()}));
+    $('rdWhole').addEventListener('click',()=>rdBegin(false));$('rdEbb').addEventListener('click',()=>rdBegin(true));
+    $('rdLoop').addEventListener('change',()=>{const st=rdState();st.loop=$('rdLoop').checked;rdSave()});
+    $('rdPrev').addEventListener('click',rdPrev);$('rdNext').addEventListener('click',()=>rdNext(false));
+    $('rdPlay').addEventListener('click',()=>{RD.play?rdStop():rdStart()});
+    $('rdFast').addEventListener('click',()=>{const st=rdState();st.sp=Math.max(0,st.sp-1);rdSave();$('rdSpeed').textContent=rdSpeedLabel()});
+    $('rdSlow').addEventListener('click',()=>{const st=rdState();st.sp=Math.min(RD_SP.length-1,st.sp+1);rdSave();$('rdSpeed').textContent=rdSpeedLabel()});
+    $('rdFm').addEventListener('click',()=>{const st=rdState();st.fs=Math.max(14,st.fs-2);rdSave();rdRender()});
+    $('rdFp').addEventListener('click',()=>{const st=rdState();st.fs=Math.min(48,st.fs+2);rdSave();rdRender()});
+    $('rdCv').addEventListener('click',e=>{const r=$('rdCv').getBoundingClientRect(),x=(e.clientX-r.left)/Math.max(1,r.width);if(x<0.28)rdPrev();else if(x>0.72)rdNext(false);else{RD.play?rdStop():rdStart()}});
+    document.addEventListener('keydown',e=>{if(TAB!=='reader'||/^(INPUT|SELECT|TEXTAREA)$/.test((e.target&&e.target.tagName)||''))return;
+      if(e.key==='ArrowRight'){rdNext(false);e.preventDefault()}else if(e.key==='ArrowLeft'){rdPrev();e.preventDefault()}else if(e.key===' '){RD.play?rdStop():rdStart();e.preventDefault()}});
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)rdStop()});window.addEventListener('pagehide',()=>{rdStop()})}
+  const o=rdOwner();if(RD.own!==null&&RD.own!==o){rdStop();RD.st=null;RD.b=0;RD.V=[]}   /* 로그인한 사람이 바뀌면 그 사람의 기록으로 */
+  const st=rdState();if(RD.b!==st.b||!RD.V.length)rdLoad(st.b>=1&&st.b<=67?st.b:1);else{rdRender();rdDash()}}
 
 /* ===== 시작 ===== */
 (function boot(){applyPrefs();renderChips();updateBar();showInstallButtons();
