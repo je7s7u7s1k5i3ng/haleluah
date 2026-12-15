@@ -518,7 +518,7 @@ $('setList').addEventListener('click',e=>{
 /* ===== 소리 ===== */
 const fmt=t=>{t=Math.max(0,Math.floor(t||0));return Math.floor(t/60)+':'+pad(t%60)};
 function idxAt(t){const s=P.d.sets;let r=0;for(let i=0;i<s.length;i++){if(s[i].start<=t+0.08)r=i;else break}return r}
-function seekTo(t){audioEl.currentTime=Math.max(0,t);P.rd=false;tick(true);if(audioEl.paused)saveLast()}   /* 멈춘 채 문장을 옮겨도 위치를 바로 남긴다 */
+function seekTo(t){audioEl.currentTime=Math.max(0,t);P.wt=null;P.rd=false;tick(true);if(audioEl.paused)saveLast()}   /* 멈춘 채 문장을 옮겨도 위치를 바로 남긴다 */
 /* V0.11 쭉 듣기에서 장이 끝나면 멈추던 문제 (사장님 2026-10-22) — 다음 장 글을 미리 받아 두고(prefetchNext), 장이 끝나는 순간 기다림 없이 바로 다음 소리를 건다.
    예전엔 끝난 뒤에야 다음 장 글을 내려받았고, 그 사이 화면이 꺼진 폰이 소리 재생을 막으면 ▶ 를 다시 눌러야 했다 */
 function applyChap(b,c,d,o){
@@ -576,6 +576,7 @@ function tick(upd){
   {const nw=performance.now();if(!audioEl.paused){if(P.lt){const dt=(nw-P.lt)/1000;if(dt>0&&dt<5)statSec(dt)}P.lt=nw}else P.lt=0}   /* 들은 시간 누적 */
   if(!audioEl.paused){
     if(P.cb){if(audioEl.readyState>=1)cbTick();return}   /* 이음 읽기 중에는 소리가 앞 장 파일일 수 있다 — 이 장 시간표로 문장을 찾지 않는다 */
+    if(audioEl.loop){const du=audioEl.duration||0;if(P.wt!=null&&du&&P.wt>du-2&&t<1.5){P.wt=t;onWrap();return}P.wt=t}   /* ★V0.15 되풀이(loop) 중 파일 끝 → 처음으로 감김 = 예전 「끝남(ended)」 처리 */
     if(P.mode==='set'&&s[P.lock]&&t>=s[P.lock].end-0.03){audioEl.currentTime=s[P.lock].start;stat('set','r');return}
     if(P.mode==='range'&&P.rng.a>=0&&P.rng.b>=0&&t>=s[P.rng.b].end-0.03){audioEl.currentTime=s[P.rng.a].start;stat('range','r');return}
     if(P.mode==='accum'&&P.ac&&!(P.aq&&P.aq.exp)&&audioEl.readyState>=1){const c=P.ac;   /* 쉐도잉 누적: 손으로 소리 위치를 옮겼으면 거기를 새 출발점으로 · 이번 단계 끝이면 한 문장 늘려 처음부터 (다음 장을 여는 중이거나 소리 파일이 아직 안 열렸으면 건드리지 않는다) */
@@ -585,7 +586,14 @@ function tick(upd){
   if(!P.drag){const du=audioEl.duration||P.d.dur||1;$('abSeek').value=Math.round(t/du*1000);$('abT1').textContent=fmt(t)}
   if(!audioEl.paused&&Date.now()-P.lastSave>15000)saveLast()}
 (function raf(){if(!audioEl.paused&&!document.hidden)tick();requestAnimationFrame(raf)})();
-setInterval(()=>{if(!audioEl.paused&&document.hidden)tick()},1000);   /* 화면이 꺼져도 듣는 시간·반복은 센다 */
+setInterval(()=>{if(!audioEl.paused&&document.hidden)tick()},200);   /* 화면이 꺼져도 듣는 시간·반복은 센다 · ★V0.15 1초 → 0.2초 (1초면 반복 끝을 최대 1초 넘겨 다음 문장이 들렸다) */
+audioEl.addEventListener('timeupdate',()=>{if(document.hidden&&!audioEl.paused)tick()});   /* 소리 시각 알림 — 화면이 꺼져도 온다 */
+/* ★V0.15 (2026-12-16 사장님 「화면 끄거나 앱 나가도 소리는 재생 · 구간 반복·반복은 정지 누르기 전까지 멈추면 안 됨」)
+   장🔁·문장🔁·구간🔁 은 소리 파일을 되풀이(loop)로 둔다 — 파일 끝에서 「끝남 → 다시 재생」을 거치지 않으니 화면이 꺼진 폰이 다시 재생을 거절할 틈이 없다 */
+function syncLoop(){audioEl.loop=!P.cb&&(P.mode==='chap'||P.mode==='set'||P.mode==='range');P.wt=null}
+function onWrap(){const s=P.d.sets;
+  try{markDone();if(P.mode==='chap')stat('chap','r');else if(P.mode==='set')stat('set','r');else if(P.mode==='range')stat('range','r');flush()}catch(e){}
+  if(P.mode==='set'&&s[P.lock])audioEl.currentTime=s[P.lock].start;else if(P.mode==='range'&&P.rng.a>=0)audioEl.currentTime=s[P.rng.a].start}
 function saveLast(){if(!P.d||P.rd||P.cb)return;   /* 이음 읽기 중에는 소리 위치가 앞 장 파일의 것이라 저장하지 않는다 */P.lastSave=Date.now();S.last={b:P.b,c:P.c,i:Math.max(0,P.cur),t:Math.round(audioEl.currentTime*10)/10,at:Date.now()};LASTW=S.last.at;save()}   /* at = 합치기에서 가장 나중 위치를 고르는 기준 (예전엔 없어서 기기끼리 못 합쳤다) */
 /* P.rd = 「눈으로 읽은 곳」이 소리 위치보다 나중 — 이때는 앱을 닫을 때(pagehide·화면 꺼짐)도 소리 위치로 덮어쓰지 않는다. 재생하거나 문장을 옮기면 풀린다 */
 function setLast(i){if(!P.d)return;const s=P.d.sets[i];if(!s)return;P.rd=true;S.last={b:P.b,c:P.c,i,t:s.start,at:Date.now()};LASTW=S.last.at;save()}
@@ -755,16 +763,16 @@ function setMode(m){if(m!=='accum')aqAbort();P.mode=m;if(m==='set')P.lock=Math.m
   else if(P.rng.a>=0&&P.rng.b<0){}
   P.vsKey='';vsRender();
   if(m==='accum'&&P.d)acStart(Math.max(0,P.cur));else if(m!=='accum')P.ac=null;   /* 지금 문장부터 쌓기 시작 (장을 막 열었으면 1번부터) */
-  acRender();updateBar();updateInfo();modeHint();if(m==='range')toast(vsSpans()?'절을 골라 반복하거나, 시작 문장 → 끝 문장 순서로 눌러요':'시작 문장 → 끝 문장 순서로 눌러요')}
+  syncLoop();acRender();updateBar();updateInfo();modeHint();if(m==='range')toast(vsSpans()?'절을 골라 반복하거나, 시작 문장 → 끝 문장 순서로 눌러요':'시작 문장 → 끝 문장 순서로 눌러요')}
 $('abModes').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&P.d)setMode(b.dataset.m)});
 $('abPlay').addEventListener('click',()=>{if(!P.d)return;if(audioEl.paused){P.want=true;audioEl.play().catch(()=>{P.want=false;updateBar()})}else{P.want=false;audioEl.pause()}});
 $('abPrev').addEventListener('click',()=>{if(!P.d)return;const i=Math.max(0,P.cur-((audioEl.currentTime-P.d.sets[P.cur].start)>2?0:1));if(P.mode==='set')P.lock=i;seekTo(P.d.sets[i].start)});
 $('abNext').addEventListener('click',()=>{if(!P.d)return;const i=Math.min(P.d.sets.length-1,P.cur+1);if(P.mode==='set')P.lock=i;seekTo(P.d.sets[i].start)});
 $('abSeek').addEventListener('input',()=>{P.drag=true;const du=audioEl.duration||P.d.dur||1;$('abT1').textContent=fmt($('abSeek').value/1000*du)});
-$('abSeek').addEventListener('change',()=>{const du=audioEl.duration||P.d.dur||1;audioEl.currentTime=$('abSeek').value/1000*du;P.drag=false;if(P.mode==='set')P.lock=idxAt(audioEl.currentTime)});
+$('abSeek').addEventListener('change',()=>{const du=audioEl.duration||P.d.dur||1;audioEl.currentTime=$('abSeek').value/1000*du;P.wt=null;P.drag=false;if(P.mode==='set')P.lock=idxAt(audioEl.currentTime)});
 const RATES=[0.7,0.85,1,1.15,1.3];
 $('abRate').addEventListener('click',()=>{const i=RATES.indexOf(+S.prefs.rate);S.prefs.rate=RATES[(i+1)%RATES.length];audioEl.playbackRate=S.prefs.rate;save();updateBar();toast('속도 '+S.prefs.rate+'배')});
-audioEl.addEventListener('play',()=>{AUTO.on=false;P.rd=false;if(P.mode==='accum'&&P.d&&P.ac&&!P.cb&&!(P.aq&&P.aq.exp)&&audioEl.readyState>=1){const s=P.d.sets,c=P.ac,t=audioEl.currentTime||0;if(t<s[c.a].start-0.6||t>s[c.e].end+1.2)acStart(idxAt(t),true,true)}updateBar();logStart()});
+audioEl.addEventListener('play',()=>{AUTO.on=false;P.rd=false;syncLoop();if(P.mode==='accum'&&P.d&&P.ac&&!P.cb&&!(P.aq&&P.aq.exp)&&audioEl.readyState>=1){const s=P.d.sets,c=P.ac,t=audioEl.currentTime||0;if(t<s[c.a].start-0.6||t>s[c.e].end+1.2)acStart(idxAt(t),true,true)}updateBar();logStart()});
 audioEl.addEventListener('pause',()=>{updateBar();saveLast();flush()});
 function markDone(){const k=P.b+'-'+P.c;S.done[k]=Date.now();S.heard[k]=P.d.sets.length;{const c=chOf(me(),k);c.f++;c.t=Date.now()}save()}
 function allChaps(){const r=[];Object.keys(LIST||{}).map(Number).sort((a,b)=>a-b).forEach(b=>((LIST[b]||[]).slice().sort((x,y)=>x-y)).forEach(c=>r.push([b,c])));return r}
