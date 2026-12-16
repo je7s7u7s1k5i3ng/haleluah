@@ -1,0 +1,35 @@
+{
+  "name": "모스탄 대사 · 영어 연설 쉐도잉",
+  "short_name": "모스탄 대사",
+  "description": "모스탄 대사의 영어 연설을 듣고 따라 읽으며 색으로 어휘·숙어·구문·문법을 익히는 앱 (영어 공부 앱 안의 모스탄 대사 분류)",
+  "start_url": "./?app=mt",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1E2A55",
+  "theme_color": "#1E2A55",
+  "icons": [
+    {
+      "src": "mt-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "mt-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "id": "./?app=mt",
+  "lang": "ko",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "categories": [
+    "education"
+  ],
+  "prefer_related_applications": false
+}
