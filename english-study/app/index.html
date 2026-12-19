@@ -557,7 +557,36 @@ const WARM=new Audio();WARM.preload='auto';WARM.muted=true;
 function warmAudio(b,c){try{const u=new URL(cbSrc(b,c),location.href).href;if(WARM.src!==u){WARM.src=u;WARM.load()}}catch(e){}}
 /* ★V0.14 소리가 받는 중(버퍼 비어 멈춤)으로 8초 넘게 서 있으면 지금 자리에서 다시 받아 이어서 튼다 — 화면이 꺼진 사이 받기가 끊겨 영영 멈추던 것 */
 let _stall=0;
-setInterval(()=>{if(P.d&&P.want&&!audioEl.paused&&!P.cb&&audioEl.readyState<3){if(!_stall)_stall=Date.now();else if(Date.now()-_stall>8000){_stall=0;P.pend=audioEl.currentTime||0;audioEl.load();audioEl.play().catch(()=>{})}}else _stall=0},1000);
+setInterval(()=>{if(P.d&&P.want&&!audioEl.paused&&!P.cb&&audioEl.readyState<3){if(!_stall)_stall=Date.now();else if(Date.now()-_stall>8000){_stall=0;P.pend=audioEl.currentTime||0;audioEl.load();audioEl.play().catch(()=>{});try{diag('받기멈춤8초');SYS.t=SYS.t||Date.now();SYS.src=audioEl.src}catch(e){}}}else _stall=0},1000);
+/* ★V0.19 (2026-12-19 사장님 「앱 나가고 딴거 할 때도 재생은 계속 되어야 하는데 안 됨」 · 12-16 「정지 누르기 전까지 멈추면 안 됨」)
+   ① 폰이 멈춘 소리(다른 앱 소리·알림 뒤 등 — ⏸ 를 누른 것이 아님)는 1.5초 뒤부터 4초마다 다시 건다. ⏸ 를 누르면 P.want=false 라 다시 걸지 않는다.
+      다시 건 소리가 5초 안에 또 멈추기를 3번 하면(다른 앱과 서로 뺏는 중) 60초에 한 번만 건다.
+   ② 왜 멈췄는지 「끊김 기록」을 남긴다 (기기마다 최근 60줄 · 공부 기록과 같이 시트로 간다) — [시각, 무슨 일, 화면 숨김, 소리 준비, 받기 상태, 소리 위치(초), 반복 방식, 권-장, 덧붙임]
+   ★쉐도잉 이음 읽기·다음 장 여는 중에는 건드리지 않는다 (그쪽은 V0.14 다시 걸기가 맡는다) */
+const SYS={t:0,src:'',last:0,n:0,ps:'',ok:0,f:0,hb:0};
+function diag(k,x){try{if(S.guest)return;const m=me(),L=m.diag||(m.diag=[]);L.push([Date.now(),k,document.hidden?1:0,audioEl.readyState,audioEl.networkState,Math.round(audioEl.currentTime||0),P.mode||'',P.d?P.b+'-'+P.c:'',x==null?'':String(x).slice(0,40)]);if(L.length>60)L.splice(0,L.length-60);m.u=Date.now();save()}catch(e){}}
+const sysHold=()=>!!(P.cb||(P.aq&&(P.aq.exp||(P.aq.items[P.aq.i]||{}).k==='cb')));
+const PLAYK=CFG.storageKey+'.play';
+function hbWrite(on){try{SYS.hb=Date.now();localStorage.setItem(PLAYK,JSON.stringify({t:SYS.hb,on:on?1:0,k:P.d?P.b+'-'+P.c:''}))}catch(e){}}
+audioEl.addEventListener('playing',()=>{SYS.ps=audioEl.src;if(SYS.t){diag('다시남',SYS.n);if(SYS.n)SYS.ok=Date.now()}SYS.t=0;SYS.n=0;hbWrite(1)});
+audioEl.addEventListener('pause',()=>{
+  if(!P.want){hbWrite(0);return}
+  if(P.d&&!audioEl.ended&&audioEl.src===SYS.ps&&!SYS.t&&!sysHold()){
+    if(SYS.ok&&Date.now()-SYS.ok<5000)SYS.f++;else SYS.f=0;
+    SYS.t=Date.now();SYS.src=audioEl.src;SYS.n=0;diag('폰이멈춤',SYS.f?'연속'+SYS.f:'')}});
+audioEl.addEventListener('error',()=>{if(P.d&&P.want)diag('소리오류',(audioEl.error&&audioEl.error.code)||'')});
+document.addEventListener('visibilitychange',()=>{if(P.d&&P.want)diag(document.hidden?'화면나감':'화면돌아옴',audioEl.paused?'멈춤':'재생')});
+document.addEventListener('freeze',()=>{if(P.d&&P.want)diag('페이지얼림')});
+document.addEventListener('resume',()=>{if(P.d&&P.want)diag('페이지풀림',audioEl.paused?'멈춤':'재생')});
+setInterval(()=>{const now=Date.now();
+  if(P.d&&!audioEl.paused&&now-SYS.hb>15000)hbWrite(1);
+  if(!SYS.t)return;
+  if(!P.d||!P.want||audioEl.src!==SYS.src||audioEl.ended||sysHold()){SYS.t=0;return}
+  if(!audioEl.paused)return;   /* 다시 건 소리가 준비되는 중 */
+  if(now-SYS.t<1500||now-SYS.last<(SYS.f>=3?60000:4000))return;SYS.last=now;SYS.n++;
+  audioEl.play().catch(e=>{if(SYS.n===1||SYS.n%15===0)diag('다시걸기거절',(e&&e.name)||'')})},500);
+setTimeout(()=>{try{const o=JSON.parse(localStorage.getItem(PLAYK)||'null');if(o&&o.on){localStorage.setItem(PLAYK,JSON.stringify({t:o.t,on:0,k:o.k}));diag('재생중꺼짐',o.k+' '+Math.round((Date.now()-o.t)/60000)+'분전')}}catch(e){}},4000);
+
 function openChap(b,c,o){o=o||{};
   const k=b+'_'+pad(c);
   if(LIST&&CACHE[k]){try{applyChap(b,c,CACHE[k],o)}catch(e){toast('이 장은 아직 준비 중이에요')}return Promise.resolve()}   /* 미리 받아 둔 장은 기다림 없이 */
