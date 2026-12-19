@@ -563,8 +563,10 @@ setInterval(()=>{if(P.d&&P.want&&!audioEl.paused&&!P.cb&&audioEl.readyState<3){i
       다시 건 소리가 5초 안에 또 멈추기를 3번 하면(다른 앱과 서로 뺏는 중) 60초에 한 번만 건다.
    ② 왜 멈췄는지 「끊김 기록」을 남긴다 (기기마다 최근 60줄 · 공부 기록과 같이 시트로 간다) — [시각, 무슨 일, 화면 숨김, 소리 준비, 받기 상태, 소리 위치(초), 반복 방식, 권-장, 덧붙임]
    ★쉐도잉 이음 읽기·다음 장 여는 중에는 건드리지 않는다 (그쪽은 V0.14 다시 걸기가 맡는다) */
-const SYS={t:0,src:'',last:0,n:0,ps:'',ok:0,f:0,hb:0};
-function diag(k,x){try{if(S.guest)return;const m=me(),L=m.diag||(m.diag=[]);L.push([Date.now(),k,document.hidden?1:0,audioEl.readyState,audioEl.networkState,Math.round(audioEl.currentTime||0),P.mode||'',P.d?P.b+'-'+P.c:'',x==null?'':String(x).slice(0,40)]);if(L.length>60)L.splice(0,L.length-60);m.u=Date.now();save()}catch(e){}}
+/* ★V0.20 (2026-12-19 사장님 「휴대폰 화면 꺼도 재생되게 해야지」) — 시트 끊김 기록 실측: 화면 끈 8분 10초 이어지다 폰이 한 번 멈춤 → 1.75초 뒤 다시 남. ① 다시 걸기 1.5초 → 0.5초 ② 기록 보강: 앱열림(판·브라우저) · 잠금화면멈춤/재생(알림창·이어폰 버튼) · 숨은채재생(화면 꺼진 채 5분마다) · 120줄 */
+function diagOpen(){try{const u=navigator.userAgent||'',a=(u.match(/Android (\d+)/)||[])[1];diag('앱열림','V0.20 '+(/SamsungBrowser/.test(u)?'삼성인터넷':/EdgA/.test(u)?'엣지':/Chrome/.test(u)?'크롬':/Safari/.test(u)?'사파리':'기타')+(a?' A'+a:'')+(matchMedia('(display-mode: standalone)').matches?' 설치앱':' 브라우저'))}catch(e){}}
+const SYS={t:0,src:'',last:0,n:0,ps:'',ok:0,f:0,hb:0,hd:0};
+function diag(k,x){try{if(S.guest)return;const m=me(),L=m.diag||(m.diag=[]);L.push([Date.now(),k,document.hidden?1:0,audioEl.readyState,audioEl.networkState,Math.round(audioEl.currentTime||0),P.mode||'',P.d?P.b+'-'+P.c:'',x==null?'':String(x).slice(0,40)]);if(L.length>120)L.splice(0,L.length-120);m.u=Date.now();save()}catch(e){}}
 const sysHold=()=>!!(P.cb||(P.aq&&(P.aq.exp||(P.aq.items[P.aq.i]||{}).k==='cb')));
 const PLAYK=CFG.storageKey+'.play';
 function hbWrite(on){try{SYS.hb=Date.now();localStorage.setItem(PLAYK,JSON.stringify({t:SYS.hb,on:on?1:0,k:P.d?P.b+'-'+P.c:''}))}catch(e){}}
@@ -575,17 +577,18 @@ audioEl.addEventListener('pause',()=>{
     if(SYS.ok&&Date.now()-SYS.ok<5000)SYS.f++;else SYS.f=0;
     SYS.t=Date.now();SYS.src=audioEl.src;SYS.n=0;diag('폰이멈춤',SYS.f?'연속'+SYS.f:'')}});
 audioEl.addEventListener('error',()=>{if(P.d&&P.want)diag('소리오류',(audioEl.error&&audioEl.error.code)||'')});
-document.addEventListener('visibilitychange',()=>{if(P.d&&P.want)diag(document.hidden?'화면나감':'화면돌아옴',audioEl.paused?'멈춤':'재생')});
+document.addEventListener('visibilitychange',()=>{SYS.hd=Date.now();if(P.d&&P.want)diag(document.hidden?'화면나감':'화면돌아옴',audioEl.paused?'멈춤':'재생')});
 document.addEventListener('freeze',()=>{if(P.d&&P.want)diag('페이지얼림')});
 document.addEventListener('resume',()=>{if(P.d&&P.want)diag('페이지풀림',audioEl.paused?'멈춤':'재생')});
 setInterval(()=>{const now=Date.now();
   if(P.d&&!audioEl.paused&&now-SYS.hb>15000)hbWrite(1);
+  if(P.d&&P.want&&!audioEl.paused&&document.hidden&&now-SYS.hd>300000){SYS.hd=now;diag('숨은채재생')}
   if(!SYS.t)return;
   if(!P.d||!P.want||audioEl.src!==SYS.src||audioEl.ended||sysHold()){SYS.t=0;return}
   if(!audioEl.paused)return;   /* 다시 건 소리가 준비되는 중 */
-  if(now-SYS.t<1500||now-SYS.last<(SYS.f>=3?60000:4000))return;SYS.last=now;SYS.n++;
+  if(now-SYS.t<500||now-SYS.last<(SYS.f>=3?60000:4000))return;SYS.last=now;SYS.n++;
   audioEl.play().catch(e=>{if(SYS.n===1||SYS.n%15===0)diag('다시걸기거절',(e&&e.name)||'')})},500);
-setTimeout(()=>{try{const o=JSON.parse(localStorage.getItem(PLAYK)||'null');if(o&&o.on){localStorage.setItem(PLAYK,JSON.stringify({t:o.t,on:0,k:o.k}));diag('재생중꺼짐',o.k+' '+Math.round((Date.now()-o.t)/60000)+'분전')}}catch(e){}},4000);
+setTimeout(()=>{try{const o=JSON.parse(localStorage.getItem(PLAYK)||'null');if(o&&o.on){localStorage.setItem(PLAYK,JSON.stringify({t:o.t,on:0,k:o.k}));diag('재생중꺼짐',o.k+' '+Math.round((Date.now()-o.t)/60000)+'분전')}}catch(e){}diagOpen()},4000);
 
 function openChap(b,c,o){o=o||{};
   const k=b+'_'+pad(c);
@@ -857,7 +860,7 @@ $('chNext').addEventListener('click',()=>{const l=(LIST||{})[P.b]||[],i=l.indexO
 function setMeta(){if(!('mediaSession'in navigator)||!P.d)return;
   try{navigator.mediaSession.metadata=new MediaMetadata({title:P.d.title,artist:isMT(P.b)?'모스탄 대사 · 영어 연설':'영어 공부 · 영어(NIV) 낭독',album:'듣고 읽기',artwork:[{src:'icon-192.png',sizes:'192x192',type:'image/png'},{src:'icon-512.png',sizes:'512x512',type:'image/png'}]})}catch(e){}}
 if('mediaSession'in navigator){const ms=navigator.mediaSession,h=(a,f)=>{try{ms.setActionHandler(a,f)}catch(e){}};
-  h('play',()=>{P.want=true;audioEl.play()});h('pause',()=>{P.want=false;audioEl.pause()});
+  h('play',()=>{try{diag('잠금화면재생')}catch(e){}P.want=true;audioEl.play()});h('pause',()=>{try{diag('잠금화면멈춤')}catch(e){}P.want=false;audioEl.pause()});
   h('previoustrack',()=>$('abPrev').click());h('nexttrack',()=>$('abNext').click());
   h('seekbackward',d=>{audioEl.currentTime=Math.max(0,audioEl.currentTime-((d&&d.seekOffset)||10))});
   h('seekforward',d=>{audioEl.currentTime=Math.min(audioEl.duration||1e9,audioEl.currentTime+((d&&d.seekOffset)||10))});
@@ -1032,9 +1035,9 @@ async function api(body,keep){const str=JSON.stringify(body);   /* ★구글 서
     try{const r=await fetch(CFG.sheets.webAppUrl,{method:'POST',body:str,headers:{'Content-Type':'text/plain;charset=utf-8'},redirect:'follow',signal:c.signal,keepalive:!!keep&&str.length<60000});return await r.json()}
     catch(e){last=e;if(keep)break;await new Promise(r=>setTimeout(r,1200*(i+1)))}finally{clearTimeout(t)}}
   throw last}
-function schedPush(ms){if(!SYNC_ON)return;clearTimeout(SY._t);SY._t=setTimeout(()=>syncNow(),ms||45000)}   /* 듣는 동안은 45초에 한 번만 (시트 호출을 아낀다) */
+function schedPush(ms){if(!SYNC_ON||SY._on)return;SY._on=true;SY._due=Date.now()+(ms||45000);SY._t=setTimeout(()=>{SY._on=false;syncNow()},ms||45000)}   /* ★V0.20 (2026-12-19) 걸려 있는 예약은 다시 미루지 않는다 — 예전엔 저장할 때마다 45초를 새로 세어서, 15초마다 저장이 생기는 「듣는 동안」에는 시트로 한 번도 안 올라갔다 (화면 끄고 듣는 동안의 횟수·끊김 기록이 시트에 안 보임) */   /* 듣는 동안은 45초에 한 번만 (시트 호출을 아낀다) */
 function flush(keep){if(SYNC_ON&&S.key&&S.pinH&&SY.dirty)syncNow(keep)}
-async function syncNow(keep){if(!SYNC_ON||!S.key||!S.pinH||SY.busy)return;SY.busy=true;clearTimeout(SY._t);
+async function syncNow(keep){if(!SYNC_ON||!S.key||!S.pinH||SY.busy)return;SY.busy=true;clearTimeout(SY._t);SY._on=false;
   try{const r=await api({a:'sync',n:S.name,h:S.pinH,d:pack(),am:!!(S.admin&&TAB==='admin')},keep===true);
     if(r.ok){mergeIn(r.data);S.admin=!!r.admin;if(r.members)ADM.list=r.members;SY.dirty=false;SY.err='';SY.t=Date.now();try{localStorage.setItem(CFG.storageKey,JSON.stringify(S))}catch(e){}afterSync()}
     else{SY.err=r.error||'?';if(r.error==='pin'||r.error==='noname'){S.pinH='';loginMsg(r.error==='pin'?'비밀번호가 바뀌었어요 — 다시 들어와 주세요':'이 이름의 기록이 시트에 없어요 — 다시 등록해 주세요');save();renderHome()}}}
