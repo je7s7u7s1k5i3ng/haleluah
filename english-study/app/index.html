@@ -783,7 +783,8 @@ function setMode(m){if(m!=='accum')aqAbort();P.mode=m;if(m==='set')P.lock=Math.m
   else if(P.rng.a>=0&&P.rng.b<0){}
   P.vsKey='';vsRender();
   if(m==='accum'&&P.d)acStart(Math.max(0,P.cur));else if(m!=='accum')P.ac=null;   /* 지금 문장부터 쌓기 시작 (장을 막 열었으면 1번부터) */
-  syncLoop();acRender();updateBar();updateInfo();modeHint();if(m==='range')toast(vsSpans()?vsU()+'을 골라 반복하거나, 시작 문장 → 끝 문장 순서로 눌러요':'시작 문장 → 끝 문장 순서로 눌러요')}
+  syncLoop();acRender();updateBar();updateInfo();modeHint();try{updChCnt()}catch(e){}   /* ★V0.18 반복 방식을 바꾸면 횟수 줄도 바로 바뀐다 */
+  if(m==='range')toast(vsSpans()?vsU()+'을 골라 반복하거나, 시작 문장 → 끝 문장 순서로 눌러요':'시작 문장 → 끝 문장 순서로 눌러요')}
 $('abModes').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&P.d)setMode(b.dataset.m)});
 $('abPlay').addEventListener('click',()=>{if(!P.d)return;if(audioEl.paused){P.want=true;audioEl.play().catch(()=>{P.want=false;updateBar()})}else{P.want=false;audioEl.pause()}});
 $('abPrev').addEventListener('click',()=>{if(!P.d)return;const i=Math.max(0,P.cur-((audioEl.currentTime-P.d.sets[P.cur].start)>2?0:1));if(P.mode==='set')P.lock=i;seekTo(P.d.sets[i].start)});
@@ -948,6 +949,9 @@ function statSec(dt){const m=me();m.sec+=dt;dayOf(m).s+=dt;if(P.d){const k=P.b+'
    장 반복 = 그 장을 끝까지 들은 횟수(f · 장🔁·쭉 듣기·쉐도잉 모두) · 구간🔁(rr)·문장🔁(rs) 는 따로 셈 (V0.17 부터) · 기기마다 쌓인 것을 더해 보여준다 */
 function chTot(k){const t={f:0,rr:0,rs:0,s:0,t:0},dv=(S.stats&&S.stats.dev)||{};for(const id in dv){const c=(dv[id].ch||{})[k];if(!c)continue;t.f+=+c.f||0;t.rr+=+c.rr||0;t.rs+=+c.rs||0;t.s+=+c.s||0;t.t=Math.max(t.t,+c.t||0)}return t}
 function updChCnt(){const x=$('chCnt');if(!x)return;if(!P.d){x.classList.add('hidden');return}const t=chTot(P.b+'-'+P.c);x.textContent='';
+  /* ★V0.18 (2026-12-19 사장님 「106회째에서 멈춰있음 · 실시간 자동 업데이트 안 돼 · 되게 해야지」) — 구간🔁·문장🔁 중에는 그 반복 횟수를 앞에 크게 (한 바퀴마다 바로 +1) · 장 끝까지 들은 횟수(f)는 뒤로 · 장🔁·쭉 듣기는 예전 그대로 */
+  if(P.mode==='range'||P.mode==='set'){const rg=P.mode==='range',n=rg?t.rr:t.rs;
+    x.appendChild(document.createTextNode('🔁 '+chapName(P.b,P.c)+(rg?' 구간 ':' 문장 ')));x.appendChild(el('b',null,n+'회'));x.appendChild(document.createTextNode(' 반복 · 지금 '+(n+1)+'회째 · 장 끝까지 '+t.f+'회'+(rg?(t.rs?' · 문장 '+t.rs+'번':''):(t.rr?' · 구간 '+t.rr+'번':''))+(t.s>=60?' · '+fmtDur(t.s):'')));x.classList.remove('hidden');return}
   x.appendChild(document.createTextNode('🔁 '+chapName(P.b,P.c)+' '));x.appendChild(el('b',null,t.f+'회'));x.appendChild(document.createTextNode(' 반복 · 지금 '+(t.f+1)+'회째'+(t.rr?' · 구간 '+t.rr+'번':'')+(t.rs?' · 문장 '+t.rs+'번':'')+(t.s>=60?' · '+fmtDur(t.s):'')));x.classList.remove('hidden')}
 let CHRK='';
 function chRepList(parent){const all={},dv=(S.stats&&S.stats.dev)||{};for(const id in dv)for(const k in (dv[id].ch||{}))all[k]=1;
