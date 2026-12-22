@@ -236,7 +236,8 @@ body{min-height:100vh;min-height:100dvh;-webkit-touch-callout:none}
 .row input[type=password]{flex:0 0 108px;min-width:0;padding:11px 10px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:15px;background:#fff;text-align:center;letter-spacing:3px}
 .tic.emo{display:flex;align-items:center;justify-content:center;font-size:19px;background:#fff;border:1px solid var(--line)}
 .st-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.ch-cnt{margin:6px 2px 0;font-size:.86em;color:#6b4e2e;background:#fff5e0;border:1px solid var(--line);border-radius:10px;padding:5px 10px}.ch-cnt b{color:#B23A2E}
+.ch-cnt{margin:6px 2px 0;font-size:.86em;color:#6b4e2e;background:#fff5e0;border:1px solid var(--line);border-radius:10px;padding:5px 10px}.ch-cnt b{color:#B23A2E}.ch-heard{font-size:1.08em;margin-bottom:2px}
+.rg-now{margin-top:3px}.rg-btn{border:1px solid var(--line);background:#fff;color:#1E2A55;border-radius:9px;padding:5px 10px;margin-top:5px;font:inherit;font-size:.92em;font-weight:700}.rg-list{margin:5px 0 4px;padding:2px 8px;background:#fff;border:1px solid var(--line);border-radius:9px;max-height:46vh;overflow:auto}.rg-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-bottom:1px dashed var(--line);font-size:.95em}.rg-row:last-child{border-bottom:0}.rg-row b{color:#B23A2E;white-space:nowrap}.rg-row small{display:block;color:#8a7a66;font-size:.85em}
 .chr-h{margin:14px 0 4px;font-weight:700}.chr-cats{margin:4px 0 6px}.chr-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 2px;border-bottom:1px dashed var(--line);font-size:.92em}.chr-row b{color:#B23A2E;white-space:nowrap;font-size:1.1em}.chr-row small{color:#8a7a66;display:block;font-size:.85em}
 .st-it{background:#fffaf0;border:1px solid var(--line);border-radius:12px;padding:9px 10px}
 .st-it small{display:block;color:var(--sub);font-size:11.5px}
@@ -446,7 +447,23 @@ function save(){try{localStorage.setItem(CFG.storageKey,JSON.stringify(S.guest?{
 /* ===== 데이터 ===== */
 let LIST=null;const CACHE={};
 function getList(){return LIST?Promise.resolve(LIST):Promise.all([fetch('data/list.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).catch(()=>({})),fetch('data/mt_list.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).catch(()=>({}))]).then(r=>{MTN=r[1]||{};return LIST=r[0]})}
-function getChap(b,c){const k=b+'_'+pad(c);return CACHE[k]?Promise.resolve(CACHE[k]):fetch('data/'+k+'.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>CACHE[k]=j)}
+function getChap(b,c){const k=b+'_'+pad(c);return CACHE[k]?Promise.resolve(CACHE[k]):fetch('data/'+k+'.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{durSet(b+'-'+c,j.dur);return CACHE[k]=j})}
+/* ★V0.23 (2026-12-22 사장님 「히브리서 많이 들었는데 카운팅 업데이트가 왜 안된거지」 · 「다른 데도 이런 패턴은 전부 반영」)
+   예전 횟수(f)는 장 「맨 끝」에 닿아야만 +1 → 구간🔁·문장🔁·중간에 옮겨 듣기는 71시간을 들어도 안 올라갔다 (히브리서 11장 108회).
+   들은 횟수 = 들은 소리 길이 ÷ 그 장 길이 — 어떤 반복이든 들은 만큼 오른다. ch[권-장].e 에 소수로 쌓고, 처음엔 max(끝까지 횟수, 들은 시간 ÷ 장 길이) 에서 출발 (예전 기록도 살린다 · f·rr·rs 는 그대로 둔다)
+   DUR = 장 길이 표 (이 폰에만 · 장을 열 때와 목록을 볼 때 채운다) */
+const DURK=CFG.storageKey+'.dur',DURQ={};let DUR=(()=>{try{return JSON.parse(localStorage.getItem(DURK)||'{}')||{}}catch(e){return {}}})();
+function durSet(k,d){d=+d||0;if(d>1&&DUR[k]!==d){DUR[k]=d;try{localStorage.setItem(DURK,JSON.stringify(DUR))}catch(e){}}}
+/* fOk: 끝까지 횟수가 들은 시간으로 불가능하게 많으면(가장 빠른 1.3배로 들어도 안 되는 수) 들은 시간으로 셈 — 12-20 사파리 기기가 이사야 53장 82분(약 37번)을 585번으로 셌다. 기록 원본(c.f)은 고치지 않는다 */
+function fOk(k,c){const f=+c.f||0,q=DUR[k]?(+c.s||0)/DUR[k]:-1;return q>=0&&f>q*1.6+2?Math.round(q):f}
+/* wrapOk: 한 바퀴를 두 번 세지 않기 — 같은 반복의 앞 바퀴를 센 지 그 길이의 절반도 안 지났으면 세지 않는다 */
+function wrapOk(){const s=P.d.sets,m=P.mode,a=m==='set'?s[P.lock]:(m==='range'?s[P.rng.a]:null),z=m==='set'?a:(m==='range'?s[P.rng.b]:null),L=a&&z?z.end-a.start:(audioEl.duration||P.d.dur||0),
+  k=[P.b,P.c,m,P.lock,P.rng.a,P.rng.b].join('|'),n=Date.now();if(P.wk===k&&n-P.ww<L*500/(audioEl.playbackRate||1))return false;P.wk=k;P.ww=n;return true}
+function heardEq(k,c){const f=fOk(k,c);return c.e!=null?Math.max(f,+c.e||0):Math.max(f,DUR[k]?(+c.s||0)/DUR[k]:0)}
+function chHeard(k){let n=0;const dv=(S.stats&&S.stats.dev)||{};for(const id in dv){const c=(dv[id].ch||{})[k];if(c)n+=heardEq(k,c)}return Math.floor(n+1e-6)}
+async function durFill(keys,cb){const q=keys.filter(k=>!DUR[k]&&!DURQ[k]);if(!q.length)return;q.forEach(k=>DURQ[k]=1);
+  const one=async()=>{while(q.length){const k=q.shift(),p=k.split('-').map(Number);try{await getChap(p[0],p[1])}catch(e){}delete DURQ[k]}};
+  await Promise.all([one(),one(),one()]);try{cb()}catch(e){}}
 const hasAudio=(b,c)=>!!(LIST&&LIST[b]&&LIST[b].indexOf(c)>=0);
 
 /* ===== 탭 ===== */
@@ -565,18 +582,24 @@ setInterval(()=>{if(P.d&&P.want&&!audioEl.paused&&!P.cb&&audioEl.readyState<3){i
    ② 왜 멈췄는지 「끊김 기록」을 남긴다 (기기마다 최근 60줄 · 공부 기록과 같이 시트로 간다) — [시각, 무슨 일, 화면 숨김, 소리 준비, 받기 상태, 소리 위치(초), 반복 방식, 권-장, 덧붙임]
    ★쉐도잉 이음 읽기·다음 장 여는 중에는 건드리지 않는다 (그쪽은 V0.14 다시 걸기가 맡는다) */
 /* ★V0.20 (2026-12-19 사장님 「휴대폰 화면 꺼도 재생되게 해야지」) — 시트 끊김 기록 실측: 화면 끈 8분 10초 이어지다 폰이 한 번 멈춤 → 1.75초 뒤 다시 남. ① 다시 걸기 1.5초 → 0.5초 ② 기록 보강: 앱열림(판·브라우저) · 잠금화면멈춤/재생(알림창·이어폰 버튼) · 숨은채재생(화면 꺼진 채 5분마다) · 120줄 */
-function diagOpen(){try{const u=navigator.userAgent||'',a=(u.match(/Android (\d+)/)||[])[1];diag('앱열림','V0.22 '+(/SamsungBrowser/.test(u)?'삼성인터넷':/EdgA/.test(u)?'엣지':/Chrome/.test(u)?'크롬':/Safari/.test(u)?'사파리':'기타')+(a?' A'+a:'')+(matchMedia('(display-mode: standalone)').matches?' 설치앱':' 브라우저'))}catch(e){}}
-const SYS={t:0,src:'',last:0,n:0,ps:'',ok:0,f:0,hb:0,hd:0};
+function diagOpen(){try{const u=navigator.userAgent||'',a=(u.match(/Android (\d+)/)||[])[1];diag('앱열림','V0.23 '+(/SamsungBrowser/.test(u)?'삼성인터넷':/EdgA/.test(u)?'엣지':/Chrome/.test(u)?'크롬':/Safari/.test(u)?'사파리':'기타')+(a?' A'+a:'')+(matchMedia('(display-mode: standalone)').matches?' 설치앱':' 브라우저'))}catch(e){}
+  try{const ud=navigator.userAgentData;if(ud&&ud.getHighEntropyValues)ud.getHighEntropyValues(['model','platformVersion','uaFullVersion']).then(v=>diag('폰정보',(v.model||'?')+' '+(v.platform||'')+(v.platformVersion||'')+' Cr'+(v.uaFullVersion||''))).catch(()=>{})}catch(e){}}   /* ★V0.23 크롬이 판을 「A10」 으로 숨겨 보내므로 진짜 기종·안드로이드 판을 따로 남긴다 */
+/* ★V0.23 (F-EN-BG04) 이어지는 막힘은 한 줄로 묶는다 — 예전엔 3초마다 2줄씩 쌓여 3분이면 120줄이 차서 막힘이 시작된 순간이 지워졌다. 「연속멈춤」 한 줄(시각 = 시작)에 횟수·마지막 시각을 고쳐 쓰고, 소리가 5초 넘게 이어지면 「연속풀림」 */
+const hms=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())};
+function diagRun(){try{const L=me().diag||[];let r=null;for(let i=L.length-1;i>=0;i--)if(L[i][0]===SYS.bt&&L[i][1]==='연속멈춤'){r=L[i];break}
+  if(!r){diag('연속멈춤');const M=me().diag||[];r=M[M.length-1];if(!r)return;SYS.bt=r[0]}
+  r[8]=(SYS.f+1)+'번 · 끝 '+hms(Date.now())+' · 난시간 '+((Date.now()-SYS.pl)/1000).toFixed(1)+'초';me().u=Date.now();save()}catch(e){}}
+const SYS={bt:0,pl:0,ln:0,t:0,src:'',last:0,n:0,ps:'',ok:0,f:0,hb:0,hd:0};
 function diag(k,x){try{if(S.guest)return;const m=me(),L=m.diag||(m.diag=[]);L.push([Date.now(),k,document.hidden?1:0,audioEl.readyState,audioEl.networkState,Math.round(audioEl.currentTime||0),P.mode||'',P.d?P.b+'-'+P.c:'',x==null?'':String(x).slice(0,40)]);if(L.length>120)L.splice(0,L.length-120);m.u=Date.now();save()}catch(e){}}
 const sysHold=()=>!!(P.cb||(P.aq&&(P.aq.exp||(P.aq.items[P.aq.i]||{}).k==='cb')));
 const PLAYK=CFG.storageKey+'.play';
 function hbWrite(on){try{SYS.hb=Date.now();localStorage.setItem(PLAYK,JSON.stringify({t:SYS.hb,on:on?1:0,k:P.d?P.b+'-'+P.c:''}))}catch(e){}}
-audioEl.addEventListener('playing',()=>{SYS.ps=audioEl.src;if(SYS.t){diag('다시남',SYS.n);if(SYS.n)SYS.ok=Date.now()}SYS.t=0;SYS.n=0;hbWrite(1)});
+audioEl.addEventListener('playing',()=>{SYS.ps=audioEl.src;SYS.pl=Date.now();if(SYS.t){if(!SYS.bt)diag('다시남',SYS.n);SYS.ln=SYS.n;if(SYS.n)SYS.ok=Date.now()}SYS.t=0;SYS.n=0;hbWrite(1)});
 audioEl.addEventListener('pause',()=>{
-  if(!P.want){hbWrite(0);return}
+  if(!P.want){SYS.bt=0;hbWrite(0);return}
   if(P.d&&!audioEl.ended&&audioEl.src===SYS.ps&&!SYS.t&&!sysHold()){
     if(SYS.ok&&Date.now()-SYS.ok<5000)SYS.f++;else SYS.f=0;
-    SYS.t=Date.now();SYS.src=audioEl.src;SYS.n=0;diag('폰이멈춤',SYS.f?'연속'+SYS.f:'')}});
+    SYS.t=Date.now();SYS.src=audioEl.src;SYS.n=0;if(SYS.f)diagRun();else{SYS.bt=0;diag('폰이멈춤')}}});
 audioEl.addEventListener('error',()=>{if(P.d&&P.want)diag('소리오류',(audioEl.error&&audioEl.error.code)||'')});
 document.addEventListener('visibilitychange',()=>{SYS.hd=Date.now();if(P.d&&P.want)diag(document.hidden?'화면나감':'화면돌아옴',audioEl.paused?'멈춤':'재생')});
 document.addEventListener('freeze',()=>{if(P.d&&P.want)diag('페이지얼림')});
@@ -584,11 +607,12 @@ document.addEventListener('resume',()=>{if(P.d&&P.want)diag('페이지풀림',au
 setInterval(()=>{const now=Date.now();
   if(P.d&&!audioEl.paused&&now-SYS.hb>15000)hbWrite(1);
   if(P.d&&P.want&&!audioEl.paused&&document.hidden&&now-SYS.hd>300000){SYS.hd=now;diag('숨은채재생')}
+  if(SYS.bt&&!SYS.t&&!audioEl.paused&&now-SYS.pl>5000){SYS.bt=0;diag('연속풀림',SYS.ln?'앱이 다시 검':'폰이 돌려줌')}
   if(!SYS.t)return;
   if(!P.d||!P.want||audioEl.src!==SYS.src||audioEl.ended||sysHold()){SYS.t=0;return}
   if(!audioEl.paused)return;   /* 다시 건 소리가 준비되는 중 */
   if(now-SYS.t<500||now-SYS.last<(document.hidden?3000:(SYS.f>=3?60000:4000)))return;   /* ★V0.22 (2026-12-20 사장님 「스크린을 껐을 때」 재생 안 됨 · 그때 다른 앱 없음 확인) 화면이 꺼져 있으면 60초로 늦추지 않고 3초마다 — 늦추는 사이 폰이 약 90초 뒤 앱을 얼려 화면 켤 때까지 무음이었다 (끊김 기록 12-20 14:30~17:19 8번) */SYS.last=now;SYS.n++;
-  audioEl.play().catch(e=>{if(SYS.n===1||SYS.n%15===0)diag('다시걸기거절',(e&&e.name)||'')})},500);
+  audioEl.play().catch(e=>{if((SYS.n===1&&!SYS.bt)||SYS.n%15===0)diag('다시걸기거절',(e&&e.name)||'')})},500);
 setTimeout(()=>{try{const o=JSON.parse(localStorage.getItem(PLAYK)||'null');if(o&&o.on){localStorage.setItem(PLAYK,JSON.stringify({t:o.t,on:0,k:o.k}));diag('재생중꺼짐',o.k+' '+Math.round((Date.now()-o.t)/60000)+'분전')}}catch(e){}diagOpen()},4000);
 
 function openChap(b,c,o){o=o||{};
@@ -628,8 +652,8 @@ function tick(upd){
   if(!audioEl.paused){
     if(P.cb){if(audioEl.readyState>=1)cbTick();return}   /* 이음 읽기 중에는 소리가 앞 장 파일일 수 있다 — 이 장 시간표로 문장을 찾지 않는다 */
     if(audioEl.loop){const du=audioEl.duration||0;if(P.wt!=null&&du&&P.wt>du-2&&t<1.5){P.wt=t;onWrap();return}P.wt=t}   /* ★V0.15 되풀이(loop) 중 파일 끝 → 처음으로 감김 = 예전 「끝남(ended)」 처리 */
-    if(P.mode==='set'&&s[P.lock]&&t>=s[P.lock].end-0.03){audioEl.currentTime=s[P.lock].start;stat('set','r');return}
-    if(P.mode==='range'&&P.rng.a>=0&&P.rng.b>=0&&t>=s[P.rng.b].end-0.03){audioEl.currentTime=s[P.rng.a].start;stat('range','r');return}
+    if(P.mode==='set'&&s[P.lock]&&t>=s[P.lock].end-0.03){audioEl.currentTime=s[P.lock].start;if(wrapOk())stat('set','r');return}
+    if(P.mode==='range'&&P.rng.a>=0&&P.rng.b>=0&&t>=s[P.rng.b].end-0.03){audioEl.currentTime=s[P.rng.a].start;if(wrapOk())stat('range','r');return}
     if(P.mode==='accum'&&P.ac&&!(P.aq&&P.aq.exp)&&audioEl.readyState>=1){const c=P.ac;   /* 쉐도잉 누적: 손으로 소리 위치를 옮겼으면 거기를 새 출발점으로 · 이번 단계 끝이면 한 문장 늘려 처음부터 (다음 장을 여는 중이거나 소리 파일이 아직 안 열렸으면 건드리지 않는다) */
       if(t<s[c.a].start-0.6||t>s[c.e].end+1.2)acStart(idxAt(t),true,true);
       else if(t>=s[c.e].end-0.03){acAdvance();return}}}
@@ -643,7 +667,7 @@ audioEl.addEventListener('timeupdate',()=>{if(document.hidden&&!audioEl.paused)t
    장🔁·문장🔁·구간🔁 은 소리 파일을 되풀이(loop)로 둔다 — 파일 끝에서 「끝남 → 다시 재생」을 거치지 않으니 화면이 꺼진 폰이 다시 재생을 거절할 틈이 없다 */
 function syncLoop(){audioEl.loop=!P.cb&&(P.mode==='chap'||P.mode==='set'||P.mode==='range');P.wt=null}
 function onWrap(){const s=P.d.sets;
-  try{markDone();if(P.mode==='chap')stat('chap','r');else if(P.mode==='set')stat('set','r');else if(P.mode==='range')stat('range','r');flush()}catch(e){}
+  try{if(wrapOk()){markDone();if(P.mode==='chap')stat('chap','r');else if(P.mode==='set')stat('set','r');else if(P.mode==='range')stat('range','r')}flush()}catch(e){}
   if(P.mode==='set'&&s[P.lock])audioEl.currentTime=s[P.lock].start;else if(P.mode==='range'&&P.rng.a>=0)audioEl.currentTime=s[P.rng.a].start}
 function saveLast(){if(!P.d||P.rd||P.cb)return;   /* 이음 읽기 중에는 소리 위치가 앞 장 파일의 것이라 저장하지 않는다 */P.lastSave=Date.now();S.last={b:P.b,c:P.c,i:Math.max(0,P.cur),t:Math.round(audioEl.currentTime*10)/10,at:Date.now()};LASTW=S.last.at;save()}   /* at = 합치기에서 가장 나중 위치를 고르는 기준 (예전엔 없어서 기기끼리 못 합쳤다) */
 /* P.rd = 「눈으로 읽은 곳」이 소리 위치보다 나중 — 이때는 앱을 닫을 때(pagehide·화면 꺼짐)도 소리 위치로 덮어쓰지 않는다. 재생하거나 문장을 옮기면 풀린다 */
@@ -671,7 +695,7 @@ function accumHint(){const md=acMode();
   if(md==='step')return '🔁 쉐도잉 5문장 단계 — 5문장씩 끊어 1 → 1~2 → … → 1~5 로 쌓고, 단계가 끝나면 처음부터 그 단계 끝까지 한 번 이어 읽어요. 단계 사이·장 사이에는 앞 문장을 이어 붙여 읽고 넘어가요. 문장을 누르면 거기서부터 시작해요.';
   if(md==='book')return '🔁 쉐도잉 장 단위 — 장 하나를 통째로 읽고, 권역 안에서 앞 장부터 지금 장까지 이어 읽으며 쌓아요(요한복음은 1~4·5~10·11~17·18~21장). 권역이 끝나면 책 처음부터 그 권역 끝까지 한 번 이어 읽어요.';
   return '🔁 쉐도잉 누적 — 1 → 1~2 → 1~3 → 1~4 … 한 문장씩 늘려 가며 처음부터 다시 따라 읽어요. 장 끝까지 쌓으면 다음 장으로 이어져요. 문장을 누르면 거기서부터 쌓기 시작해요.'}
-function updateRangeUI(){document.querySelectorAll('#setList .set').forEach(c=>{const i=+c.dataset.i,a=P.rng.a,b=P.rng.b;
+function updateRangeUI(){if(P.mode==='range')try{updChCnt()}catch(e){}document.querySelectorAll('#setList .set').forEach(c=>{const i=+c.dataset.i,a=P.rng.a,b=P.rng.b;
   c.classList.toggle('inrange',a>=0&&b>=0&&i>=a&&i<=b);c.classList.toggle('rstart',a>=0&&b<0&&i===a)});vsRender()}
 /* ===== V0.11 절 구간 반복 (사장님 2026-10-22 「몇 절부터 몇 절 구간 자유롭게 반복」) — 구간🔁 모드에서 시작 절 ~ 끝 절을 골라 반복.
    소리 시간표는 문장 묶음(예: 1~2절) 단위라서, 고른 절이 묶음 가운데면 그 묶음 처음·끝까지 넓혀 반복하고 알려 준다 ===== */
@@ -835,7 +859,7 @@ function nextChap(){const n=nextOf();   /* 책을 넘어 쭉 · 맨 끝이면 �
   openChap(n[0],n[1],{play:true,chain:true})}
 audioEl.addEventListener('ended',()=>{if(!P.d)return;const s=P.d.sets;
   if(P.cb){cbNext();return}   /* 이음 읽기 중 파일 끝까지 간 소리 — 이 장을 다 들은 것이 아니다 */
-  try{markDone();if(P.mode==='chap')stat('chap','r');else if(P.mode==='set')stat('set','r');else if(P.mode==='range')stat('range','r');flush()}catch(e){}   /* 기록하다 오류가 나도 다음 장으로 넘어가는 일은 막지 않는다 */
+  try{if(wrapOk()){markDone();if(P.mode==='chap')stat('chap','r');else if(P.mode==='set')stat('set','r');else if(P.mode==='range')stat('range','r')}flush()}catch(e){}   /* 기록하다 오류가 나도 다음 장으로 넘어가는 일은 막지 않는다 */
   if(P.aq&&P.aq.exp)return;   /* 다음 장을 여는 중 — 끝난 소리를 다시 걸지 않는다 */
   if(P.mode==='accum'&&P.ac){acAdvance();if(P.want&&!P.cb&&!(P.aq&&(P.aq.exp||(P.aq.items[P.aq.i]||{}).k==='cb')))audioEl.play().catch(()=>{});return}   /* 맨 끝 문장까지 쌓은 장이 끝났을 때 */
   if(P.mode==='chap'||P.mode==='set'||P.mode==='range'){const st=P.mode==='set'&&s[P.lock]?s[P.lock].start:(P.mode==='range'&&P.rng.a>=0?s[P.rng.a].start:0);audioEl.currentTime=st;audioEl.play().catch(()=>{});return}
@@ -975,30 +999,52 @@ const todayK=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()
 const me=()=>{const st=S.stats=S.stats||{dev:{}};return st.dev[S.dev]||(st.dev[S.dev]={sec:0,set:0,range:0,chap:0,rev:0,hear:0,ok:0,no:0,days:{},u:0})};
 const dayOf=m=>{const k=todayK();return m.days[k]||(m.days[k]={s:0,r:0,v:0})};
 function stat(k,dk,n){const m=me();m[k]=(m[k]||0)+(n||1);if(dk)dayOf(m)[dk]=(dayOf(m)[dk]||0)+(n||1);chStat(m,k,n||1);m.u=Date.now();save()}
-function statSec(dt){const m=me();m.sec+=dt;dayOf(m).s+=dt;if(P.d){const k=P.b+'-'+P.c,c=chOf(m,k);c.s+=dt;c.t=Date.now();const e=(m.log||[])[(m.log||[]).length-1];if(e&&e.k===k)e.s+=dt}m.u=Date.now();SY.dirty=true}
+function statSec(dt){const m=me();m.sec+=dt;dayOf(m).s+=dt;if(P.d){const k=P.b+'-'+P.c,c=chOf(m,k),du=+P.d.dur||0;
+  if(du>1){if(c.e==null)c.e=Math.max(fOk(k,c),(+c.s||0)/du);c.e+=dt*(audioEl.playbackRate||1)/du}   /* ★V0.23 들은 만큼 (빠르기 반영) */
+  if(P.mode==='range'){const g=rgOf(c);if(g){g.s+=dt;g.t=Date.now()}}
+  c.s+=dt;c.t=Date.now();if(c.t-(P.hu||0)>500){P.hu=c.t;const n=chHeard(k);if(P.hk!==k||P.hn!==n){P.hk=k;P.hn=n;updChCnt()}}const e=(m.log||[])[(m.log||[]).length-1];if(e&&e.k===k)e.s+=dt}m.u=Date.now();SY.dirty=true}
 /* V0.9 장별 기록 · 듣기 로그 (사장님 2026-10-09 「몇번 들었는지 횟수 로그 디테일하게 · 관리 화면에」)
    ch[권-장] = {p 재생 횟수 · f 끝까지 들은 횟수 · s 들은 초 · r 반복 · h 들은 문장 · t 마지막} · log = [{t 시작, k 권-장, s 초}] 기기마다 최근 300개 */
 /* ★V0.17 장별 반복 횟수 (사장님 2026-12-16 「장별로 몇번 반복했는지 통계 · 전체 반복횟수가 아니라 로마서 8장 몇회 반복중 이런 거」 · 「성경이랑 분류되게 학습용으로」)
    장 반복 = 그 장을 끝까지 들은 횟수(f · 장🔁·쭉 듣기·쉐도잉 모두) · 구간🔁(rr)·문장🔁(rs) 는 따로 셈 (V0.17 부터) · 기기마다 쌓인 것을 더해 보여준다 */
-function chTot(k){const t={f:0,rr:0,rs:0,s:0,t:0},dv=(S.stats&&S.stats.dev)||{};for(const id in dv){const c=(dv[id].ch||{})[k];if(!c)continue;t.f+=+c.f||0;t.rr+=+c.rr||0;t.rs+=+c.rs||0;t.s+=+c.s||0;t.t=Math.max(t.t,+c.t||0)}return t}
-function updChCnt(){const x=$('chCnt');if(!x)return;if(!P.d){x.classList.add('hidden');return}const t=chTot(P.b+'-'+P.c);x.textContent='';
+function chTot(k){const t={f:0,rr:0,rs:0,s:0,t:0},dv=(S.stats&&S.stats.dev)||{};for(const id in dv){const c=(dv[id].ch||{})[k];if(!c)continue;t.f+=fOk(k,c);t.rr+=+c.rr||0;t.rs+=+c.rs||0;t.s+=+c.s||0;t.t=Math.max(t.t,+c.t||0)}return t}
+/* ★V0.23 (2026-12-22 사장님 「구간반복도 확인할 수 있게 해야지」) 어느 구절을 몇 번 돌렸는지 — ch[권-장].rg = {'첫문장-끝문장':{n 횟수 · s 초 · t 마지막 · l 구절 이름}} · 장마다 40개까지(적게 돈 것부터 비움)
+   예전 반복(old) = 구간·문장을 나눠 세기 전 기록이라 어느 쪽인지 알 수 없다 → 구간 횟수에 섞지 않고 따로 보여 준다 */
+function rgName(a,b){const sp=vsSpans();if(sp&&sp[a]&&sp[b]){const x=sp[a][0],y=sp[b][1];return P.c+(P.b===19?'편 ':'장 ')+(x===y?x:x+'~'+y)+vsU()}return (a===b?a+1:(a+1)+'~'+(b+1))+'번째 문장'}
+function rgOf(c){if(!P.d||P.mode!=='range'||P.rng.a<0||P.rng.b<0)return null;const G=c.rg||(c.rg={}),k=P.rng.a+'-'+P.rng.b;
+  if(!G[k]){const ks=Object.keys(G);if(ks.length>=40)delete G[ks.sort((x,y)=>G[x].n-G[y].n||G[x].t-G[y].t)[0]];G[k]={n:0,s:0,t:0,l:rgName(P.rng.a,P.rng.b)}}return G[k]}
+function rgAll(k){const o={},dv=(S.stats&&S.stats.dev)||{};let old=0,rr=0;for(const id in dv){const c=(dv[id].ch||{})[k];if(!c)continue;rr+=+c.rr||0;old+=Math.max(0,(+c.r||0)-(+c.rr||0)-(+c.rs||0)-(+c.f||0));
+    for(const g in (c.rg||{})){const x=c.rg[g],y=o[g]||(o[g]={g,n:0,s:0,t:0,l:x.l});y.n+=+x.n||0;y.s+=+x.s||0;y.t=Math.max(y.t,+x.t||0)}}
+  const L=Object.values(o).filter(x=>x.n||x.s>=5).sort((a,b)=>b.n-a.n||b.t-a.t);return {L,old,rr,un:Math.max(0,rr-L.reduce((a,x)=>a+x.n,0))}}
+function rgList(k){const A=rgAll(k),d=el('div','rg-list'),row=(l,s,n)=>{const x=el('div','rg-row'),w=el('div');w.appendChild(el('span',null,l));w.appendChild(el('small',null,s));x.appendChild(w);x.appendChild(el('b',null,n));d.appendChild(x)};
+  A.L.forEach(x=>{const t=new Date(x.t);row(x.l,(x.s>=1?fmtDur(x.s)+' · ':'')+'마지막 '+(t.getMonth()+1)+'/'+t.getDate()+' '+pad(t.getHours())+':'+pad(t.getMinutes()),x.n+'번')});
+  if(A.un)row('구절 표시 없는 구간 반복','어느 구절인지 적기 전(12/22 이전)에 들은 것',A.un+'번');
+  if(A.old)row('더 예전 반복','구간·문장을 나눠 세기 전 기록 (적어도 이만큼)',A.old+'번');
+  if(!d.firstChild)d.appendChild(el('p','sub','아직 없어요 — 구간🔁 으로 들으면 구절마다 쌓여요.'));return d}
+function rgBox(x){const k=P.b+'-'+P.c,A=rgAll(k),on=P.mode==='range'&&P.rng.a>=0&&P.rng.b>=0;
+  if(on){const g=A.L.find(y=>y.g===P.rng.a+'-'+P.rng.b)||{n:0,s:0},w=el('div','rg-now');w.appendChild(document.createTextNode('📍 지금 구간 '+rgName(P.rng.a,P.rng.b)+' '));w.appendChild(el('b',null,g.n+'번'));w.appendChild(document.createTextNode(' 돌았어요'+(g.s>=60?' · '+fmtDur(g.s):'')));x.appendChild(w)}
+  if(!on&&!A.rr&&!A.old&&!A.L.length)return;
+  const b=el('button','rg-btn',(P.rgo===k?'▴ 구간 반복 기록 접기':'▾ 구간 반복 기록 보기')+' · '+A.rr+'번');b.type='button';b.addEventListener('click',()=>{P.rgo=P.rgo===k?'':k;updChCnt()});x.appendChild(b);if(P.rgo===k)x.appendChild(rgList(k))}   /* 펼친 목록은 한 바퀴마다 다시 그려도 보던 자리를 지킨다 (oy) */
+function updChCnt(){const x=$('chCnt');if(!x)return;if(!P.d){x.classList.add('hidden');return}const t=chTot(P.b+'-'+P.c),oy=(x.querySelector('.rg-list')||{}).scrollTop||0;x.textContent='';
+  {const n=chHeard(P.b+'-'+P.c),w=el('div','ch-heard');w.appendChild(document.createTextNode('🎧 지금까지 '));w.appendChild(el('b',null,n+'번'));w.appendChild(document.createTextNode(' 들었어요 (들은 시간 ÷ 한 장 '+fmt(P.d.dur||0)+')'));x.appendChild(w)}   /* ★V0.23 반복 방식과 상관없이 들은 만큼 — 아래 줄은 지금 하는 반복 (예전 그대로) */
   /* ★V0.18 (2026-12-19 사장님 「106회째에서 멈춰있음 · 실시간 자동 업데이트 안 돼 · 되게 해야지」) — 구간🔁·문장🔁 중에는 그 반복 횟수를 앞에 크게 (한 바퀴마다 바로 +1) · 장 끝까지 들은 횟수(f)는 뒤로 · 장🔁·쭉 듣기는 예전 그대로 */
   if(P.mode==='range'||P.mode==='set'){const rg=P.mode==='range',n=rg?t.rr:t.rs;
-    x.appendChild(document.createTextNode('🔁 '+chapName(P.b,P.c)+(rg?' 구간 ':' 문장 ')));x.appendChild(el('b',null,n+'회'));x.appendChild(document.createTextNode(' 반복 · 지금 '+(n+1)+'회째 · 장 끝까지 '+t.f+'회'+(rg?(t.rs?' · 문장 '+t.rs+'번':''):(t.rr?' · 구간 '+t.rr+'번':''))+(t.s>=60?' · '+fmtDur(t.s):'')));x.classList.remove('hidden');return}
-  x.appendChild(document.createTextNode('🔁 '+chapName(P.b,P.c)+' '));x.appendChild(el('b',null,t.f+'회'));x.appendChild(document.createTextNode(' 반복 · 지금 '+(t.f+1)+'회째'+(t.rr?' · 구간 '+t.rr+'번':'')+(t.rs?' · 문장 '+t.rs+'번':'')+(t.s>=60?' · '+fmtDur(t.s):'')));x.classList.remove('hidden')}
+    x.appendChild(document.createTextNode('🔁 '+chapName(P.b,P.c)+(rg?' 구간 ':' 문장 ')));x.appendChild(el('b',null,n+'회'));x.appendChild(document.createTextNode(' 반복 · 지금 '+(n+1)+'회째 · 장 끝까지 '+t.f+'회'+(rg?(t.rs?' · 문장 '+t.rs+'번':''):(t.rr?' · 구간 '+t.rr+'번':''))+(t.s>=60?' · '+fmtDur(t.s):'')));rgBox(x);if(oy){const l=x.querySelector('.rg-list');if(l)l.scrollTop=oy}x.classList.remove('hidden');return}
+  x.appendChild(document.createTextNode('🔁 '+chapName(P.b,P.c)+' '));x.appendChild(el('b',null,t.f+'회'));x.appendChild(document.createTextNode(' 반복 · 지금 '+(t.f+1)+'회째'+(t.rr?' · 구간 '+t.rr+'번':'')+(t.rs?' · 문장 '+t.rs+'번':'')+(t.s>=60?' · '+fmtDur(t.s):'')));rgBox(x);if(oy){const l=x.querySelector('.rg-list');if(l)l.scrollTop=oy}x.classList.remove('hidden')}
 let CHRK='';
 function chRepList(parent){const all={},dv=(S.stats&&S.stats.dev)||{};for(const id in dv)for(const k in (dv[id].ch||{}))all[k]=1;
   const rows=Object.keys(all).map(k=>{const p=k.split('-');return {k,b:+p[0],c:+p[1],t:chTot(k)}}).filter(r=>r.t.f||r.t.rr||r.t.rs||r.t.s>=30);
-  const box=el('div','chr');box.appendChild(el('div','chr-h','🔁 장별 반복 횟수'));parent.appendChild(box);
-  if(!rows.length){box.appendChild(el('p','sub','아직 없어요 — 장을 끝까지 들으면 장마다 여기에 쌓여요.'));return}
+  const box=el('div','chr');box.appendChild(el('div','chr-h','🔁 장별 들은 횟수'));parent.appendChild(box);
+  if(!rows.length){box.appendChild(el('p','sub','아직 없어요 — 들으면 장마다 여기에 쌓여요.'));return}
   const cats=CATS.filter(c=>rows.some(r=>catOf(r.b)===c[0]));let cur=cats.some(c=>c[0]===CHRK)?CHRK:(P.b&&cats.some(c=>c[0]===catOf(P.b))?catOf(P.b):cats[0][0]);
   const chips=el('div','chips chr-cats'),list=el('div');box.appendChild(chips);box.appendChild(list);
   const draw=()=>{chips.textContent='';cats.forEach(c=>{const n=rows.filter(r=>catOf(r.b)===c[0]).length,b=el('button','chip cat'+(c[0]===cur?' on':''),c[1]+' · '+n+(c[0]==='mt'?'편':'장'));b.type='button';b.addEventListener('click',()=>{cur=CHRK=c[0];draw()});chips.appendChild(b)});
-    list.textContent='';rows.filter(r=>catOf(r.b)===cur).sort((a,b)=>b.t.f-a.t.f||b.t.t-a.t.t).forEach(r=>{const x=el('div','chr-row'),L=el('div');L.appendChild(el('span',null,chapName(r.b,r.c)));
-      L.appendChild(el('small',null,[r.t.rr?'구간 '+r.t.rr+'번':'',r.t.rs?'문장 '+r.t.rs+'번':'',r.t.s>=60?'들은 시간 '+fmtDur(r.t.s):''].filter(Boolean).join(' · ')||'\u00a0'));x.appendChild(L);x.appendChild(el('b',null,r.t.f+'회'));list.appendChild(x)})};
-  draw()}
+    list.textContent='';rows.forEach(r=>r.n=chHeard(r.k));rows.filter(r=>catOf(r.b)===cur).sort((a,b)=>b.n-a.n||b.t.t-a.t.t).forEach(r=>{const x=el('div','chr-row'),L=el('div');L.appendChild(el('span',null,chapName(r.b,r.c)));
+      L.appendChild(el('small',null,[r.t.f?'끝까지 '+r.t.f+'번':'',r.t.rr?'구간 '+r.t.rr+'번':'',r.t.rs?'문장 '+r.t.rs+'번':'',r.t.s>=60?'들은 시간 '+fmtDur(r.t.s):''].filter(Boolean).join(' · ')||'\u00a0'));x.appendChild(L);x.appendChild(el('b',null,r.n+'회'));list.appendChild(x);
+      const A=rgAll(r.k);if(A.rr||A.old||A.L.length){const b=el('button','rg-btn','▾ 구간 반복 '+A.rr+'번 보기');b.type='button';let o=null;b.addEventListener('click',()=>{if(o){o.remove();o=null}else{o=rgList(r.k);x.after(o)}b.textContent=(o?'▴':'▾')+' 구간 반복 '+A.rr+'번 '+(o?'접기':'보기')});L.appendChild(b)}})};
+  draw();durFill(rows.map(r=>r.k),()=>{if(box.isConnected)draw()})}   /* 장 길이를 모르는 장만 한 번 받아 다시 그린다 */
 function chOf(m,k){const ch=m.ch||(m.ch={});return ch[k]||(ch[k]={p:0,f:0,s:0,r:0,h:0,t:0})}
-function chStat(m,k,n){if(!P.d)return;const c=chOf(m,P.b+'-'+P.c);if(k==='hear')c.h+=n;else if(k==='set'||k==='range'||k==='chap'){c.r+=n;if(k==='set')c.rs=(c.rs||0)+n;else if(k==='range')c.rr=(c.rr||0)+n}else return;c.t=Date.now();updChCnt()}
+function chStat(m,k,n){if(!P.d)return;const c=chOf(m,P.b+'-'+P.c);if(k==='hear')c.h+=n;else if(k==='set'||k==='range'||k==='chap'){c.r+=n;if(k==='set')c.rs=(c.rs||0)+n;else if(k==='range'){c.rr=(c.rr||0)+n;const g=rgOf(c);if(g){g.n+=n;g.t=Date.now()}}}else return;c.t=Date.now();updChCnt()}
 function logStart(){if(!P.d)return;const m=me(),k=P.b+'-'+P.c,L=m.log||(m.log=[]),e=L[L.length-1],now=Date.now();
   if(e&&e.k===k&&now-(e.t+e.s*1000)<120000)return;   /* 같은 장을 2분 안에 다시 누르면 같은 듣기로 본다 */
   chOf(m,k).p++;L.push({t:now,k,s:0});if(L.length>300)L.splice(0,L.length-300);m.u=now;SY.dirty=true}
@@ -1075,8 +1121,9 @@ function admDetail(m){const sm=m.sum||{},chs=sm.ch||{},d=el('details','adm-det')
   d.appendChild(el('summary',null,'📋 자세히 보기 — 장별 '+keys.length+'곳 · 듣기 기록 '+(sm.log||[]).length+'번'));
   d.appendChild(el('div','adm-h','📖 장별 횟수 (최근 들은 순)'));
   if(!keys.length)d.appendChild(el('div','adm-line','장별 기록이 아직 없어요 — 2026-10-09 이후 들은 것부터 쌓여요'));
-  keys.forEach(k=>{const c=chs[k],hd=(m.heard||{})[k];
-    d.appendChild(el('div','adm-line',chName(k)+' · 재생 '+(c.p||0)+'번 · 끝까지 '+(c.f||0)+'번 · '+fmtDur(c.s)+' · 반복 '+(c.r||0)+'번 · 들은 문장 '+(c.h||0)+'개'+(hd?' · '+hd+'번째 문장까지':'')))});
+  const ln={};d.addEventListener('toggle',()=>{if(d.open)durFill(keys,()=>keys.forEach(k=>{if(ln[k])ln[k].textContent=' · 들은 횟수 '+Math.floor(heardEq(k,chs[k])+1e-6)+'번'}))});   /* ★V0.23 */
+  keys.forEach(k=>{const c=chs[k],hd=(m.heard||{})[k],al=el('div','adm-line'),tx=x=>al.appendChild(document.createTextNode(x));
+    tx(chName(k)+' · 재생 '+(c.p||0)+'번 · 끝까지 '+(c.f||0)+'번');al.appendChild(ln[k]=el('span',null,' · 들은 횟수 '+Math.floor(heardEq(k,c)+1e-6)+'번'));tx(' · '+fmtDur(c.s)+' · 반복 '+(c.r||0)+'번 · 들은 문장 '+(c.h||0)+'개'+(hd?' · '+hd+'번째 문장까지':''));d.appendChild(al)});
   d.appendChild(el('div','adm-h','📅 날짜별'));
   const ds=Object.keys(sm.days||{}).filter(k=>{const y=sm.days[k];return (+y.s||0)>0||(+y.r||0)>0||(+y.v||0)>0}).sort().reverse();
   if(!ds.length)d.appendChild(el('div','adm-line','아직 없음'));
